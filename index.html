@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAST - 全体サマリーダッシュボード (Actionable Insights)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+
+        /* Layout & Typography */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .section-tag {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            background-color: white;
+            color: #4b5563;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+        }
+
+        /* Cards */
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            padding: 1.25rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #f3f4f6;
+            transition: all 0.2s;
+        }
+        .card:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+            border-color: #e5e7eb;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+        .card-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #4b5563;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* KPI Stats */
+        .kpi-card { position: relative; padding-bottom: 0.5rem; overflow: hidden; }
+        .stat-value { font-size: 2.25rem; font-weight: 900; color: #111827; line-height: 1; letter-spacing: -0.02em; }
+        .stat-label { font-size: 0.8rem; font-weight: 600; color: #6b7280; margin-bottom: 0.25rem; text-transform: uppercase; }
+        .stat-trend { font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 9999px; }
+        .trend-up { background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .trend-down { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .sparkline-container { height: 50px; width: 100%; margin-top: 0.5rem; }
+
+        /* Rankings */
+        .ranking-row { display: flex; align-items: center; padding: 0.75rem 0.5rem; border-bottom: 1px solid #f3f4f6; transition: background-color 0.1s; }
+        .ranking-row:last-child { border-bottom: none; }
+        .ranking-row:hover { background-color: #f9fafb; }
+        .rank-num { width: 1.75rem; height: 1.75rem; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.875rem; border-radius: 0.5rem; margin-right: 0.75rem; color: white; flex-shrink: 0; }
+        .rank-1 { background: linear-gradient(135deg, #fbbf24, #d97706); }
+        .rank-2 { background: linear-gradient(135deg, #9ca3af, #4b5563); }
+        .rank-3 { background: linear-gradient(135deg, #b45309, #78350f); }
+        .rank-other { background-color: #f3f4f6; color: #6b7280; }
+        .hot-score { font-family: monospace; font-weight: 700; color: #ef4444; background-color: #fef2f2; padding: 2px 8px; border-radius: 6px; font-size: 0.9rem; border: 1px solid #fee2e2; }
+
+        /* Charts */
+        .chart-wrapper { position: relative; height: 200px; width: 100%; display: flex; justify-content: center; }
+
+        /* Insight Banner */
+        .daily-insight {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            color: white; padding: 1.5rem; border-radius: 1rem; margin-bottom: 2.5rem;
+            box-shadow: 0 10px 15px -3px rgba(49, 46, 129, 0.2); border: 1px solid rgba(255,255,255,0.1);
+        }
+        .insight-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1rem; }
+        @media (min-width: 768px) { .insight-grid { grid-template-columns: repeat(3, 1fr); } }
+        .insight-card {
+            background-color: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.75rem; padding: 1rem; backdrop-filter: blur(4px); transition: all 0.2s; cursor: pointer;
+        }
+        .insight-card:hover { background-color: rgba(255, 255, 255, 0.15); transform: translateY(-2px); }
+        .insight-tag { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-bottom: 0.5rem; letter-spacing: 0.05em; }
+        .tag-trend { background-color: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .tag-alert { background-color: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .tag-action { background-color: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+        /* Tables */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .data-table th { text-align: left; padding: 0.5rem; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .data-table td { padding: 0.5rem; border-bottom: 1px solid #f3f4f6; color: #374151; vertical-align: middle; }
+        .bar-bg { width: 100%; background: #f3f4f6; height: 6px; border-radius: 3px; margin-top: 4px; }
+        .bar-fill { height: 100%; background: #3b82f6; border-radius: 3px; }
+
+        /* Advice Box Styles */
+        .advice-box {
+            background-color: #f0fdf4; /* Green 50 base */
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #22c55e;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-top: 1.5rem;
+        }
+        .advice-box.marketing { background-color: #eff6ff; border-color: #bfdbfe; border-left-color: #3b82f6; }
+        .advice-box.audience { background-color: #fdf2f8; border-color: #fbcfe8; border-left-color: #ec4899; }
+        .advice-box.loyalty { background-color: #fff7ed; border-color: #fed7aa; border-left-color: #f97316; }
+
+        .advice-header { font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .text-green-800 { color: #166534; } .text-blue-800 { color: #1e40af; } .text-pink-800 { color: #9d174d; } .text-orange-800 { color: #9a3412; }
+        .advice-content { font-size: 0.85rem; color: #4b5563; line-height: 1.6; }
+        .advice-label { font-weight: 700; font-size: 0.75rem; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-right: 6px; }
+        .label-insight { background-color: rgba(255,255,255,0.6); border: 1px solid rgba(0,0,0,0.1); color: #4b5563; }
+        .label-action { background-color: #1f2937; color: white; }
+
+        /* Pro Tips Section */
+        .protips-section {
+            background: white;
+            border-radius: 1rem;
+            padding: 2rem;
+            margin-top: 3rem;
+            border: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Navbar -->
+    <nav class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg text-white shadow-sm">
+                        <i data-lucide="bar-chart-2" class="h-5 w-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-gray-900 text-lg leading-tight tracking-tight">CAST Dashboard</h1>
+                        <p class="text-xs text-gray-500 font-bold">Daily Market Pulse</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-full text-sm font-bold border border-indigo-100 shadow-sm">
+                        <span class="relative flex h-2.5 w-2.5">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-500"></span>
+                        </span>
+                        11月15日 (金) 15:00
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- 0. DAILY INSIGHTS -->
+        <div class="daily-insight">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 bg-white/10 rounded-lg shadow-inner">
+                        <i data-lucide="sparkles" class="h-5 w-5 text-yellow-300"></i>
+                    </div>
+                    <h2 class="font-bold text-lg tracking-tight">デイリーハイライト</h2>
+                </div>
+                <span class="text-xs text-indigo-200 bg-white/10 px-2 py-1 rounded">AI Analysis</span>
+            </div>
+            <div class="insight-grid">
+                <div class="insight-card">
+                    <span class="insight-tag tag-trend">Trend</span>
+                    <h3 class="font-bold text-sm mb-1 leading-snug">「ゴジラ-1.0」若年層で急伸</h3>
+                    <p class="text-xs text-indigo-100 opacity-80 mb-2">20代客層が前週比 <span class="font-bold text-green-300">+15%</span></p>
+                </div>
+                <div class="insight-card">
+                    <span class="insight-tag tag-alert">Alert</span>
+                    <h3 class="font-bold text-sm mb-1 leading-snug">「清潔さ」スコア低下</h3>
+                    <p class="text-xs text-indigo-100 opacity-80 mb-2">CS満足度が昨日比 <span class="font-bold text-red-300">-0.5pt</span></p>
+                </div>
+                <div class="insight-card">
+                    <span class="insight-tag tag-action">Action</span>
+                    <h3 class="font-bold text-sm mb-1 leading-snug">「SPY×FAMILY」関心高</h3>
+                    <p class="text-xs text-indigo-100 opacity-80 mb-2">予告編からの関心度 <span class="font-bold text-yellow-300">No.1</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI: MARKET OVERVIEW -->
+        <section class="mb-12">
+            <div class="section-header">
+                <h2 class="section-title"><div class="p-1.5 bg-gray-100 rounded-md"><i data-lucide="activity" class="h-6 w-6 text-gray-600"></i></div>市場概況 (KPIs)</h2>
+                <span class="section-tag">全体指標</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="card kpi-card border-l-4 border-indigo-500">
+                    <div class="flex justify-between items-start">
+                        <div><p class="stat-label">本日回答数</p><div class="flex items-baseline gap-2"><span class="stat-value">1,248</span><span class="text-xs font-bold text-gray-400">件</span></div></div>
+                        <div class="stat-trend trend-up"><i data-lucide="trending-up" class="h-3 w-3"></i> +12.5%</div>
+                    </div>
+                    <div class="sparkline-container"><canvas id="sparkline-responses"></canvas></div>
+                </div>
+                <div class="card kpi-card border-l-4 border-purple-500">
+                    <div class="flex justify-between items-start">
+                        <div><p class="stat-label">作品NPS (平均)</p><div class="flex items-baseline gap-2"><span class="stat-value">42.5</span><span class="text-xs font-bold text-gray-400">pt</span></div></div>
+                        <div class="stat-trend trend-up"><i data-lucide="arrow-up" class="h-3 w-3"></i> +2.1</div>
+                    </div>
+                    <div class="sparkline-container"><canvas id="sparkline-film-nps"></canvas></div>
+                </div>
+                <div class="card kpi-card border-l-4 border-pink-500">
+                    <div class="flex justify-between items-start">
+                        <div><p class="stat-label">劇場NPS (平均)</p><div class="flex items-baseline gap-2"><span class="stat-value text-red-600">38.2</span><span class="text-xs font-bold text-gray-400">pt</span></div></div>
+                        <div class="stat-trend trend-down"><i data-lucide="arrow-down" class="h-3 w-3"></i> -0.5</div>
+                    </div>
+                    <div class="sparkline-container"><canvas id="sparkline-theater-nps"></canvas></div>
+                </div>
+                <div class="card kpi-card border-l-4 border-orange-500">
+                    <div class="flex justify-between items-start">
+                        <div><p class="stat-label">飲食購入率</p><div class="flex items-baseline gap-2"><span class="stat-value">68.4</span><span class="text-xs font-bold text-gray-400">%</span></div></div>
+                        <div class="stat-trend trend-up"><i data-lucide="trending-up" class="h-3 w-3"></i> +5.0%</div>
+                    </div>
+                    <div class="sparkline-container"><canvas id="sparkline-food"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 1. FILM & CONTENT -->
+        <section class="mb-12">
+            <div class="section-header">
+                <h2 class="section-title"><div class="p-1.5 bg-gray-100 rounded-md"><i data-lucide="film" class="h-6 w-6 text-gray-600"></i></div>作品・コンテンツ力</h2>
+                <span class="section-tag">作品評価・未来需要</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 1. Ranking (Large) -->
+                <div class="card lg:col-span-1">
+                    <div class="card-header border-b border-gray-100 pb-3 mb-2">
+                        <div class="card-title"><i data-lucide="flame" class="h-5 w-5 text-orange-500"></i> 作品HOTランキング</div>
+                    </div>
+                    <div class="flex-grow overflow-auto" style="max-height: 250px;">
+                        <div class="ranking-row"><div class="rank-num rank-1">1</div><div class="flex-grow ml-2"><div class="flex items-center justify-between"><p class="font-bold text-gray-800 text-sm">ゴジラ-1.0</p><div class="hot-score">92.4</div></div><div class="flex gap-2 text-xs text-gray-500 mt-1">NPS: 68</div></div></div>
+                        <div class="ranking-row"><div class="rank-num rank-2">2</div><div class="flex-grow ml-2"><div class="flex items-center justify-between"><p class="font-bold text-gray-800 text-sm">翔んで埼玉</p><div class="hot-score">78.1</div></div><div class="flex gap-2 text-xs text-gray-500 mt-1">NPS: 52</div></div></div>
+                        <div class="ranking-row"><div class="rank-num rank-3">3</div><div class="flex-grow ml-2"><div class="flex items-center justify-between"><p class="font-bold text-gray-800 text-sm">首</p><div class="hot-score">62.5</div></div><div class="flex gap-2 text-xs text-gray-500 mt-1">NPS: 45</div></div></div>
+                        <div class="ranking-row"><div class="rank-num rank-other">4</div><div class="flex-grow ml-2"><div class="flex items-center justify-between"><p class="font-bold text-gray-700 text-sm">鬼太郎誕生</p><div class="text-xs font-bold text-gray-500">58.2</div></div></div></div>
+                        <div class="ranking-row"><div class="rank-num rank-other">5</div><div class="flex-grow ml-2"><div class="flex items-center justify-between"><p class="font-bold text-gray-700 text-sm">マーベルズ</p><div class="text-xs font-bold text-gray-500">45.0</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- 2. Trailer Ranking (Large) -->
+                <div class="card lg:col-span-1">
+                    <div class="card-header border-b border-gray-100 pb-3 mb-2">
+                        <div class="card-title"><i data-lucide="calendar-clock" class="h-5 w-5 text-indigo-500"></i> 次に見たい予告編 (Q17)</div>
+                    </div>
+                    <div class="overflow-auto" style="max-height: 250px;">
+                        <table class="data-table">
+                            <tbody>
+                                <tr>
+                                    <td class="w-8 text-center font-bold text-gray-500">1</td>
+                                    <td><div class="font-bold text-gray-800 text-xs">SPY×FAMILY</div></td>
+                                    <td class="w-16 text-right font-bold text-indigo-600">120</td>
+                                </tr>
+                                <tr>
+                                    <td class="w-8 text-center font-bold text-gray-500">2</td>
+                                    <td><div class="font-bold text-gray-800 text-xs">ウィッシュ</div></td>
+                                    <td class="w-16 text-right font-bold text-indigo-600">95</td>
+                                </tr>
+                                <tr>
+                                    <td class="w-8 text-center font-bold text-gray-500">3</td>
+                                    <td><div class="font-bold text-gray-800 text-xs">ウォンカ</div></td>
+                                    <td class="w-16 text-right font-bold text-indigo-600">80</td>
+                                </tr>
+                                <tr>
+                                    <td class="w-8 text-center font-bold text-gray-400">4</td>
+                                    <td><div class="font-medium text-gray-600 text-xs">ゴールデンカムイ</div></td>
+                                    <td class="w-16 text-right font-bold text-gray-500">60</td>
+                                </tr>
+                                <tr>
+                                    <td class="w-8 text-center font-bold text-gray-400">5</td>
+                                    <td><div class="font-medium text-gray-600 text-xs">ガンダムSEED</div></td>
+                                    <td class="w-16 text-right font-bold text-gray-500">52</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 3 & 4. Charts Stacked -->
+                <div class="flex flex-col gap-4">
+                    <div class="card flex-1">
+                        <div class="card-header mb-0"><div class="card-title text-xs">鑑賞フォーマット (Q2)</div></div>
+                        <div class="chart-wrapper" style="height: 100px;"><canvas id="formatChart"></canvas></div>
+                    </div>
+                    <div class="card flex-1">
+                        <div class="card-header mb-0"><div class="card-title text-xs">再鑑賞意向 (Q4)</div></div>
+                        <div class="chart-wrapper" style="height: 100px;"><canvas id="revisitChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advice Box -->
+            <div class="advice-box">
+                <div class="advice-header text-green-800">
+                    <i data-lucide="check-circle" class="h-5 w-5"></i>
+                    分析まとめ & 活用ヒント
+                </div>
+                <div class="advice-content">
+                    <p class="mb-2"><span class="advice-label label-insight">Insight</span> 『ゴジラ-1.0』が圧倒的な支持を得ており、特にIMAX等のプレミアムフォーマットでの鑑賞意向が強いです。次回作としては『SPY×FAMILY』への関心が突出しており、ファミリー層だけでなく若年層の取り込みも期待できます。</p>
+                    <p><span class="advice-label label-action">Action</span> 『ゴジラ』のプレミアムスクリーン配分を維持しつつ、上映前広告で『SPY×FAMILY』の露出を最大化し、現在の客層を年末年始興行へ橋渡ししてください。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. AUDIENCE & CONTEXT -->
+        <section class="mb-12">
+            <div class="section-header">
+                <h2 class="section-title"><div class="p-1.5 bg-gray-100 rounded-md"><i data-lucide="users" class="h-6 w-6 text-gray-600"></i></div>顧客属性・利用シーン</h2>
+                <span class="section-tag">属性・同伴・商圏</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- 1. Demographics -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">性別・年代 (Q21)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="demographicsPyramid"></canvas></div>
+                </div>
+                <!-- 2. Area -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">居住エリア (Q22)</div></div>
+                    <div class="overflow-y-auto" style="height: 150px;">
+                        <table class="data-table">
+                            <tbody>
+                                <tr><td>世田谷区</td><td class="text-right font-bold">15.2%</td></tr>
+                                <tr><td>大田区</td><td class="text-right font-bold">12.1%</td></tr>
+                                <tr><td>川崎市</td><td class="text-right font-bold">9.5%</td></tr>
+                                <tr><td>杉並区</td><td class="text-right font-bold">7.2%</td></tr>
+                                <tr><td>目黒区</td><td class="text-right font-bold">6.1%</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- 3. Companion -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">同伴者 (Q14)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="companionChart"></canvas></div>
+                </div>
+                <!-- 4. Day Pattern -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">鑑賞日の行動 (Q19)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="dayPatternChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Advice Box -->
+            <div class="advice-box audience">
+                <div class="advice-header text-pink-800">
+                    <i data-lucide="check-circle" class="h-5 w-5"></i>
+                    分析まとめ & 活用ヒント
+                </div>
+                <div class="advice-content">
+                    <p class="mb-2"><span class="advice-label label-insight">Insight</span> 20代〜30代の来場が多く、特に「おひとりさま（ソロ客）」が35%と高い割合を占めています。商圏は世田谷・大田区の近隣エリアからの来場が中心です。</p>
+                    <p><span class="advice-label label-action">Action</span> ソロ客が気兼ねなく楽しめるよう、1席空け販売の検討や「没入感」を謳った座席の訴求が有効です。また、近隣エリア限定のポスティングや地域情報誌への掲載で、足元の商圏を固める施策を推奨します。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. MARKETING & ACQUISITION -->
+        <section class="mb-12">
+            <div class="section-header">
+                <h2 class="section-title"><div class="p-1.5 bg-gray-100 rounded-md"><i data-lucide="megaphone" class="h-6 w-6 text-gray-600"></i></div>集客・マーケティング</h2>
+                <span class="section-tag">認知・動機・決定</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- 1. Source -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">認知経路 (Q7)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="sourceChart"></canvas></div>
+                </div>
+                <!-- 2. Decision Reason -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">鑑賞の決め手 (Q8)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="decisionReasonChart"></canvas></div>
+                </div>
+                <!-- 3. Lead Time -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">鑑賞決定時期 (Q15)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="leadTimeChart"></canvas></div>
+                </div>
+                <!-- 4. Cinema Appeal -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">映画館の魅力 (Q20)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="cinemaAppealChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Advice Box -->
+            <div class="advice-box marketing">
+                <div class="advice-header text-blue-800">
+                    <i data-lucide="check-circle" class="h-5 w-5"></i>
+                    分析まとめ & 活用ヒント
+                </div>
+                <div class="advice-content">
+                    <p class="mb-2"><span class="advice-label label-insight">Insight</span> SNS経由での認知が最多で、鑑賞の決め手は「キャスト」と「原作」が上位です。また、「大画面・画質」を求めて来場する層が多く、家庭では味わえない体験価値が重視されています。</p>
+                    <p><span class="advice-label label-action">Action</span> 公式SNSでは、作品ビジュアルだけでなく「キャストのオフショット」や「原作ファンへの問いかけ」など、エンゲージメントを高める投稿を増やしてください。また、IMAX等の設備情報を「体験価値」として強くアピールすることで、配信との差別化を図れます。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. LOYALTY & BEHAVIOR -->
+        <section class="mb-12">
+            <div class="section-header">
+                <h2 class="section-title"><div class="p-1.5 bg-gray-100 rounded-md"><i data-lucide="shopping-bag" class="h-6 w-6 text-gray-600"></i></div>ロイヤルティ・購買行動</h2>
+                <span class="section-tag">定着度・購買</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- 1. Frequency -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">鑑賞頻度 (Q23)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="freqChart"></canvas></div>
+                </div>
+                <!-- 2. Recency -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">直近鑑賞 (Q24)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="recencyChart"></canvas></div>
+                </div>
+                <!-- 3. Repeat (Film) -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">作品リピート (Q3)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="repeatChart"></canvas></div>
+                </div>
+                <!-- 4. Ticket Channel -->
+                <div class="card">
+                    <div class="card-header"><div class="card-title text-sm">購入チャネル (Q16)</div></div>
+                    <div class="chart-wrapper" style="height: 150px;"><canvas id="ticketChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Advice Box -->
+            <div class="advice-box loyalty">
+                <div class="advice-header text-orange-800">
+                    <i data-lucide="check-circle" class="h-5 w-5"></i>
+                    分析まとめ & 活用ヒント
+                </div>
+                <div class="advice-content">
+                    <p class="mb-2"><span class="advice-label label-insight">Insight</span> 「当日決定」層が半数を超えており、突発的な来場が多いですが、チケットは75%が事前にWEBで購入しています。休眠層（1年以上ぶり）の復帰も確認できており、リピーター定着のチャンスです。</p>
+                    <p><span class="advice-label label-action">Action</span> 当日の天候や空席状況に合わせたリアルタイムなSNS発信が、当日決定層の取り込みに効果的です。また、久しぶりに来場した休眠層に対し、鑑賞後に「次回使えるクーポン」などを配布し、次回の来場サイクルを短縮させる施策を行ってください。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PRO TIPS / GUIDE -->
+        <section class="protips-section">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <i data-lucide="book-open" class="h-6 w-6 text-indigo-600"></i>
+                ダッシュボード活用ガイド (Pro Tips)
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <h4 class="font-bold text-indigo-600 mb-2 flex items-center gap-2"><i data-lucide="sun" class="h-4 w-4"></i> 毎朝のチェック (5分)</h4>
+                    <ul class="text-sm text-gray-600 list-disc list-inside space-y-1">
+                        <li><strong>本日回答数 & NPS:</strong> 昨日より急激に下がっていないか？異常値があれば現場オペレーション（清掃・接客）を確認。</li>
+                        <li><strong>デイリーハイライト:</strong> 「Alert」が出ていたら最優先で対応。「Trend」があれば、朝礼でスタッフに共有。</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-indigo-600 mb-2 flex items-center gap-2"><i data-lucide="calendar" class="h-4 w-4"></i> 週次の振り返り (30分)</h4>
+                    <ul class="text-sm text-gray-600 list-disc list-inside space-y-1">
+                        <li><strong>作品HOTランキング:</strong> 口コミで順位を上げている作品はないか？あれば翌週のスクリーン割り当てを増やす。</li>
+                        <li><strong>顧客属性:</strong> 今週はどの客層（若者？シニア？）が多かったか？次週の物販発注やシフト作成の参考にする。</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-indigo-600 mb-2 flex items-center gap-2"><i data-lucide="trending-up" class="h-4 w-4"></i> 月次の戦略立案 (60分)</h4>
+                    <ul class="text-sm text-gray-600 list-disc list-inside space-y-1">
+                        <li><strong>マーケティング分析:</strong> 「次に見たい作品」への関心度を見て、来月の主力作品とキャンペーンを決定する。</li>
+                        <li><strong>ロイヤルティ分析:</strong> 新規顧客の定着率を確認し、会員制度のキャンペーンを企画する。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        lucide.createIcons();
+        Chart.defaults.font.family = "'Noto Sans JP', sans-serif";
+        Chart.defaults.color = '#6b7280';
+        Chart.defaults.scale.grid.color = '#f3f4f6';
+        Chart.defaults.maintainAspectRatio = false;
+
+        const commonOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+        const pieOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 8, font: {size: 9} } } } };
+
+        // --- Sparklines ---
+        const createSparkline = (ctx, data, color) => {
+            return new Chart(ctx, {
+                type: 'line',
+                data: { labels: ['D1','D2','D3','D4','D5','D6','Today'], datasets: [{ data: data, borderColor: color, borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: {display:false} }, scales: { x:{display:false}, y:{display:false} } }
+            });
+        };
+        createSparkline(document.getElementById('sparkline-responses'), [1100,1150,1080,1200,1250,1220,1248], 'rgb(79,70,229)');
+        createSparkline(document.getElementById('sparkline-film-nps'), [38,39,40,39,41,40,42.5], 'rgb(147,51,234)');
+        createSparkline(document.getElementById('sparkline-theater-nps'), [38,38,39,39,38,38.7,38.2], 'rgb(236,72,153)');
+        createSparkline(document.getElementById('sparkline-food'), [62,63,65,64,66,67,68.4], 'rgb(249,115,22)');
+
+        // --- Film Charts ---
+        new Chart(document.getElementById('formatChart'), {
+            type: 'doughnut', data: { labels: ['通常', 'IMAX', '4DX', 'Dolby'], datasets: [{ data: [55, 20, 15, 10], backgroundColor: ['#e5e7eb', '#3b82f6', '#ef4444', '#10b981'], borderWidth: 0 }] }, options: { ...pieOptions, cutout: '60%' }
+        });
+        new Chart(document.getElementById('revisitChart'), {
+            type: 'doughnut', data: { labels: ['ぜひ', '別形式', '機会', 'なし'], datasets: [{ data: [35, 15, 45, 5], backgroundColor: ['#4f46e5', '#818cf8', '#c7d2fe', '#f3f4f6'], borderWidth: 0 }] }, options: { ...pieOptions, cutout: '60%' }
+        });
+
+        // --- Marketing Charts ---
+        new Chart(document.getElementById('sourceChart'), {
+            type: 'bar', data: { labels: ['SNS', 'TVCM', '予告', 'WEB', '口コ'], datasets: [{ data: [42, 35, 28, 15, 10], backgroundColor: '#8b5cf6', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {display:true, grid:{display:false}}, y: {display:false} } }
+        });
+        new Chart(document.getElementById('decisionReasonChart'), {
+            type: 'bar', indexAxis: 'y', data: { labels: ['キャスト', '原作', '予告', '評判', '他'], datasets: [{ data: [320, 280, 240, 110, 30], backgroundColor: '#f43f5e', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {display:false}, y:{grid:{display:false}} } }
+        });
+        new Chart(document.getElementById('leadTimeChart'), {
+            type: 'bar', data: { labels: ['当日', '2-3日前', '1週前', '以前'], datasets: [{ data: [56, 37, 19, 12], backgroundColor: '#f59e0b', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {grid:{display:false}}, y: {display:false} } }
+        });
+        new Chart(document.getElementById('cinemaAppealChart'), {
+            type: 'bar', indexAxis: 'y', data: { labels: ['大画面', '音響', '集中', '非日常', '設備'], datasets: [{ data: [40, 30, 15, 10, 5], backgroundColor: '#10b981', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {display:false}, y:{grid:{display:false}} } }
+        });
+
+        // --- Audience Charts ---
+        new Chart(document.getElementById('demographicsPyramid'), {
+            type: 'bar', data: { labels: ['10', '20', '30', '40', '50', '60+'], datasets: [{ label: '男', data: [-15, -25, -20, -15, -10, -5], backgroundColor: '#60a5fa' }, { label: '女', data: [20, 30, 25, 20, 15, 10], backgroundColor: '#f472b6' }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { display: false }, y: { stacked: true, grid: {display:false} } } }
+        });
+        new Chart(document.getElementById('companionChart'), {
+            type: 'doughnut', data: { labels: ['1人', '友人', '恋人', '家族', '他'], datasets: [{ data: [35, 20, 25, 15, 5], backgroundColor: ['#6b7280', '#60a5fa', '#f472b6', '#34d399', '#fcd34d'], borderWidth: 0 }] }, options: { ...pieOptions, cutout: '60%' }
+        });
+        new Chart(document.getElementById('dayPatternChart'), {
+            type: 'bar', indexAxis: 'y', data: { labels: ['映画のみ', '食事', '買物', '用事', 'デート'], datasets: [{ data: [40, 35, 25, 15, 10], backgroundColor: '#ec4899', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {display:false}, y:{grid:{display:false}} } }
+        });
+
+        // --- Loyalty Charts ---
+        new Chart(document.getElementById('freqChart'), {
+            type: 'pie', data: { labels: ['年1', '数月', '月1', '月2+', '週1'], datasets: [{ data: [30, 35, 15, 12, 8], backgroundColor: ['#e5e7eb', '#9ca3af', '#60a5fa', '#3b82f6', '#1e40af'], borderWidth: 0 }] }, options: pieOptions
+        });
+        new Chart(document.getElementById('recencyChart'), {
+            type: 'bar', data: { labels: ['初', '3ヶ月', '半年', '1年', '休眠'], datasets: [{ data: [15, 40, 30, 25, 15], backgroundColor: '#10b981', borderRadius: 4 }] }, options: { ...commonOptions, scales: { x: {grid:{display:false}}, y: {display:false} } }
+        });
+        new Chart(document.getElementById('repeatChart'), {
+            type: 'doughnut', data: { labels: ['初', '2回', '3回+'], datasets: [{ data: [65, 25, 10], backgroundColor: ['#9ca3af', '#3b82f6', '#1e3a8a'], borderWidth: 0 }] }, options: { ...pieOptions, cutout: '60%' }
+        });
+        new Chart(document.getElementById('ticketChart'), {
+            type: 'doughnut', data: { labels: ['WEB', '券売機', '窓口'], datasets: [{ data: [75, 20, 5], backgroundColor: ['#0ea5e9', '#64748b', '#94a3b8'], borderWidth: 0 }] }, options: { ...pieOptions, cutout: '60%' }
+        });
+
+    </script>
+</body>
+</html>
